@@ -1,51 +1,51 @@
 # GDF AI
 
-Учебная языковая модель на PyTorch. В репозитории можно пройти весь путь от обучения собственного токенизатора до генерации ответов в браузере или терминале. В стандартной конфигурации у модели **3 344 640 параметров**, четыре слоя и контекст в 128 токенов.
+A small language model built with PyTorch. Train a tokenizer on your own text, train the transformer and try it in a browser or terminal. The default model has **3,344,640 parameters**, four layers and a 128-token context window.
 
-[Модель](backend/model.py) · [Конфигурация](backend/config.py) · [Обучение](backend/train.py) · [Генерация](backend/generate_utils.py) · [Тесты](tests)
+[Model](backend/model.py) · [Configuration](backend/config.py) · [Training](backend/train.py) · [Generation](backend/generate_utils.py) · [Tests](tests)
 
-**Чего ждать от первого запуска.** На небольшом [корпусе диалогов](backend/train.txt) модель в основном запоминает реплики. Попробуйте задать вопрос из корпуса, затем перефразировать его и сравнить ответы. После установки зависимостей обучение и генерация работают локально. Готовых весов в репозитории нет.
+**What to expect.** The model mostly memorizes the small [Russian-language dialogue dataset](backend/train.txt) included here. Try a question from the dataset, then rephrase it and compare the answers. The repository includes no pretrained weights. Once you install the dependencies, training and generation run locally.
 
-## Быстрый старт
+## Quick start
 
-### 1. Подготовьте окружение
+### 1. Set up Python
 
-Для примера используйте Python 3.12. Команды выполняются из корня проекта.
+These instructions use Python 3.12. Clone the repository and run the remaining commands from its root.
 
 ```sh
 git clone https://github.com/gdfaler/gdf_ai.git
 cd gdf_ai
 ```
 
-| Система | Создать окружение | Активировать |
+| Platform | Create the environment | Activate it |
 |---|---|---|
 | Windows PowerShell | `py -3.12 -m venv .venv` | `.\.venv\Scripts\Activate.ps1` |
 | Linux / macOS | `python3.12 -m venv .venv` | `source .venv/bin/activate` |
 
-Выберите **один** вариант установки.
+Choose **one** installation option.
 
-**NVIDIA, Windows или Linux.** В [requirements.txt](requirements.txt) закреплена сборка PyTorch для CUDA 12.8. Код обучения включает BF16 при доступной CUDA.
+**NVIDIA on Windows or Linux.** The [requirements file](requirements.txt) pins the CUDA 12.8 build of PyTorch. The training script uses BF16 when CUDA is available.
 
 ```sh
 python -m pip install -r requirements.txt
 ```
 
-**CPU, Windows или Linux.** Установите сборку PyTorch для CPU и остальные зависимости отдельно.
+**CPU on Windows or Linux.** Install the CPU build of PyTorch separately from the other dependencies.
 
 ```sh
 python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install numpy==2.4.4 sentencepiece==0.2.1 flask==3.1.3
 ```
 
-**macOS на Apple Silicon.** Скрипты используют CPU, поскольку в них предусмотрен выбор только между CUDA и CPU.
+**macOS on Apple Silicon.** The scripts fall back to the CPU when CUDA is unavailable, including on Apple Silicon.
 
 ```sh
 python -m pip install torch==2.11.0 numpy==2.4.4 sentencepiece==0.2.1 flask==3.1.3
 ```
 
-### 2. Обучите модель
+### 2. Train the model
 
-Для первой проверки оставьте данные и параметры по умолчанию. Запускайте команды по порядку.
+For the first run, keep the default dataset and settings. Run these commands in order.
 
 ```sh
 python backend/train_tokenizer.py
@@ -53,111 +53,118 @@ python backend/preprocess.py
 python backend/train.py
 ```
 
-| Этап | Что появится в `backend/` |
+| Step | Files created in `backend/` |
 |---|---|
-| [Обучение SentencePiece BPE](backend/train_tokenizer.py) | `tokenizer.model` и `tokenizer.vocab` |
-| [Кодирование текста](backend/preprocess.py) | `tokens.npy` — последовательность идентификаторов токенов |
-| [Обучение модели](backend/train.py) | `checkpoint.pt`, `checkpoint_best.pt` и журнал `train_log.csv` |
+| [Train the SentencePiece BPE tokenizer](backend/train_tokenizer.py) | `tokenizer.model` and `tokenizer.vocab` |
+| [Encode the text](backend/preprocess.py) | `tokens.npy`, an array of token IDs |
+| [Train the transformer](backend/train.py) | `checkpoint.pt`, `checkpoint_best.pt` and `train_log.csv` |
 
-Каждые 50 шагов скрипт выводит среднюю ошибку обучения, число токенов в секунду и текущую скорость обучения. Каждые 200 шагов он также оценивает ошибку на отложенных данных, печатает примеры ответов и сохраняет состояние.
+Every 50 steps, the script prints the mean training loss, throughput in tokens per second and current learning rate. Every 200 steps, it also measures validation loss, prints sample replies and saves a checkpoint.
 
-### 3. Откройте чат
+### 3. Try the chat
 
-Для [веб-интерфейса](frontend/templates/index.html) запустите сервер следующей командой и откройте [127.0.0.1:5000](http://127.0.0.1:5000). Сервер Flask работает в режиме отладки и предназначен для локальных экспериментов.
+For the [web interface](frontend/templates/index.html), start the server and open [127.0.0.1:5000](http://127.0.0.1:5000). Flask runs in debug mode for local experiments.
 
 ```sh
 python backend/app.py
 ```
 
-Для чата в терминале запустите следующую команду. Чтобы выйти, введите `exit`.
+For the console interface, run the command below. Type `exit` to quit.
 
 ```sh
 python backend/chat.py
 ```
 
-Оба интерфейса загружают `tokenizer.model` и последние веса из `checkpoint.pt`. Если токенизатор есть, а весов ещё нет, веб-сервер выдаёт предупреждение и использует случайно инициализированную модель. Консольный чат в этом случае останавливается.
+Both interfaces load `tokenizer.model` and the latest weights from `checkpoint.pt`. If the tokenizer exists but the checkpoint is missing, the web server prints a warning and uses a randomly initialized model. The console client stops.
 
-## Как устроена модель
+## Model architecture
 
-В [LLaMAMini](backend/model.py) входные эмбеддинги и выходной слой используют одну матрицу весов. Каждый блок применяет RMSNorm, причинное многоголовое внимание с вращательными позиционными кодировками RoPE и полносвязную сеть SwiGLU.
+[LLaMAMini](backend/model.py) shares the weight matrix between the input embeddings and the output projection. Each block uses RMSNorm, causal multi-head attention with rotary position embeddings (RoPE) and a SwiGLU feed-forward network.
 
-При [генерации](backend/generate_utils.py) модель берёт до 128 последних токенов запроса и сохраняет ключи и значения внимания в KV-кэше. Пока в окне есть место, на каждом шаге она обрабатывает один новый токен. Когда окно заполнено, модель заново обрабатывает последние 128 токенов на каждом шаге.
+During [generation](backend/generate_utils.py), the model processes up to the last 128 prompt tokens and stores their attention keys and values in a KV cache. While the window has room, each step processes one new token. Once the window fills, the model recomputes the last 128 tokens at every step.
 
-| Параметры в [config.py](backend/config.py) | Значения по умолчанию |
+| Settings in [config.py](backend/config.py) | Defaults |
 |---|---|
-| `VOCAB_SIZE` / `BLOCK_SIZE` | 512 токенов в словаре, окно из 128 токенов |
-| `LAYERS` / `HEADS` / `DIM` | 4 блока, 4 головы внимания, размерность 256 |
-| `BATCH_SIZE` / `TOKENS_PER_STEP` | 32 окна, 4 096 токенов на шаг оптимизатора |
-| `MAX_STEPS` / `WARMUP_STEPS` | 2 000 шагов, из них 100 на разогрев |
-| `LR` / `MIN_LR` | После разогрева скорость обучения уменьшается по косинусному расписанию с 0,0003 до 0,00003 |
-| `WEIGHT_DECAY` / `GRAD_CLIP` | AdamW с коэффициентом 0,1 для матриц весов, ограничение нормы градиента до 1,0 |
-| `VAL_FRACTION` / `EVAL_INTERVAL` | Последние 2 % токенов, минимум 516 при стандартном окне. Проверка каждые 200 шагов |
+| `VOCAB_SIZE` / `BLOCK_SIZE` | 512 vocabulary entries and a 128-token context window |
+| `LAYERS` / `HEADS` / `DIM` | 4 blocks, 4 attention heads and a hidden dimension of 256 |
+| `BATCH_SIZE` / `TOKENS_PER_STEP` | 32 windows per batch and 4,096 tokens per optimizer step |
+| `MAX_STEPS` / `WARMUP_STEPS` | 2,000 steps including 100 warmup steps |
+| `LR` / `MIN_LR` | Cosine decay from 0.0003 to 0.00003 after warmup |
+| `WEIGHT_DECAY` / `GRAD_CLIP` | AdamW with 0.1 weight decay on weight matrices and gradient norm clipping at 1.0 |
+| `VAL_FRACTION` / `EVAL_INTERVAL` | The last 2% of tokens, with a minimum of 516 at the default window size. Evaluation runs every 200 steps. |
 
-## Эксперименты
+## Experiments
 
-**Свой текст.** Измените `backend/train.txt` или укажите путь в `TRAIN_TXT_PATH`. Для диалогов сохраняйте формат, который использует `build_prompt`.
+### Train on your own text
 
-```text
-Пользователь: Привет!
-GDF AI: Привет! Как дела?
-```
+Edit [backend/train.txt](backend/train.txt) or point `TRAIN_TXT_PATH` to another file. For dialogue data, keep the exact speaker labels and line breaks used by [`build_prompt`](backend/generate_utils.py). The supplied dataset uses a Russian user label followed by the assistant label `GDF AI`.
 
-После смены токенизатора заново выполните все три команды обучения без `--resume`. Совпадение размеров словаря не гарантирует, что идентификаторы токенов сохранили значение. Если старые веса нужны, заранее сохраните их вместе с соответствующим токенизатором.
+If you change the tokenizer, run all three training commands again without `--resume`. Two tokenizers with the same vocabulary size can assign different meanings to the same token IDs. To keep an earlier model, back up its weights and matching tokenizer together before you start.
 
-**Продолжение обучения.** При обычном прерывании цикла через `Ctrl+C` скрипт сохраняет веса, шаг и состояние оптимизатора в `checkpoint.pt`. Для продолжения выполните
+### Resume training
+
+Pressing `Ctrl+C` during the training loop saves the weights, current step and optimizer state in `checkpoint.pt`. Resume with
 
 ```sh
 python backend/train.py --resume
 ```
 
-В `checkpoint_best.pt` лежат веса и параметры модели с наименьшей ошибкой на проверочной выборке. Состояния оптимизатора там нет. Рост `val_loss` при снижении `train_loss` в `train_log.csv` может указывать на переобучение.
+The `checkpoint_best.pt` file holds the weights and configuration from the evaluation with the lowest validation loss. It omits the optimizer state. If `val_loss` rises while `train_loss` falls in `train_log.csv`, the model may be overfitting.
 
-**Большие корпуса.** Помещайте их в исключённый из Git каталог `data/`. [Загрузчик](backend/dataset.py) читает окна из `tokens.npy` через отображение файла в память. На этапе подготовки `preprocess.py` читает исходный текст целиком. Если при обучении не хватает видеопамяти, уменьшите `BATCH_SIZE`. Для сохранения числа токенов на шаг выбирайте размер батча, при котором `TOKENS_PER_STEP` делится на `BATCH_SIZE × BLOCK_SIZE` без остатка.
+### Work with larger datasets
+
+Keep large corpora in `data/`, which Git ignores. The [dataset loader](backend/dataset.py) reads windows from a memory-mapped `tokens.npy` file. During preprocessing, `preprocess.py` still reads the entire source text into memory.
+
+If you run out of GPU memory, lower `BATCH_SIZE`. To maintain the target number of tokens per optimizer step, choose a batch size such that `TOKENS_PER_STEP` is evenly divisible by `BATCH_SIZE × BLOCK_SIZE`.
 
 <details>
-<summary>Замеры на RTX 5070 Ti</summary>
+<summary>RTX 5070 Ti benchmarks</summary>
 
-На исходном небольшом корпусе обучение занимало около 40 секунд. Ниже приведены отдельные замеры на синтетических данных для контекста 1 024 и словаря 32 000. Время в последнем столбце рассчитано из скорости при бюджете в 20 токенов на параметр.
+Training on the original small corpus took about 40 seconds. The separate measurements below used synthetic data, a context window of 1,024 tokens and a vocabulary of 32,000. The time estimates use the measured throughput and a budget of 20 tokens per parameter.
 
-| Модель | Токенов/с | Видеопамять | Расчётное время |
+| Model | Tokens/s | GPU memory | Estimated time |
 |---|---:|---:|---:|
-| 55 млн (512 × 12) | ~88 000 | 6 ГБ | ~3,5 часа |
-| 110 млн (768 × 12) | ~52 000 | 8 ГБ | ~12 часов |
-| ≈336 млн (1 024 × 24) | ~19 000 | 11 ГБ | ~4 суток |
+| 55M (512 × 12) | ~88,000 | 6 GB | ~3.5 hours |
+| 110M (768 × 12) | ~52,000 | 8 GB | ~12 hours |
+| ~336M (1,024 × 24) | ~19,000 | 11 GB | ~4 days |
 
 </details>
 
 ## HTTP API
 
-После запуска [Flask-сервера](backend/app.py) отправьте запрос из второго терминала. Первый пример для macOS и Linux, второй — для Windows PowerShell.
+Start the [Flask server](backend/app.py) and send a request from another terminal. These examples check the HTTP interface. To see a familiar reply from the default model, replace `Hello!` with a question from the [training data](backend/train.txt).
+
+**macOS and Linux**
 
 ```sh
 curl -X POST http://127.0.0.1:5000/chat \
   -H 'Content-Type: application/json' \
-  -d '{"message":"Привет!", "max_tokens":40, "temperature":0.0}'
+  -d '{"message":"Hello!", "max_tokens":40, "temperature":0.0}'
 ```
 
+**Windows PowerShell**
+
 ```powershell
-$body = @{ message = 'Привет!'; max_tokens = 40; temperature = 0.0 } | ConvertTo-Json
+$body = @{ message = 'Hello!'; max_tokens = 40; temperature = 0.0 } | ConvertTo-Json
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5000/chat -ContentType 'application/json; charset=utf-8' -Body $body
 ```
 
-`POST /chat` принимает JSON. Поле `message` содержит текст одной реплики. История предыдущих запросов на сервере не сохраняется. Необязательные параметры `max_tokens` и `temperature` по умолчанию равны 120 и 0. Сервер ограничивает число новых токенов диапазоном 1–512. При нулевой температуре выбирается наиболее вероятный токен.
+`POST /chat` accepts a JSON object. The `message` field contains one user turn. The server keeps no conversation history. The optional `max_tokens` and `temperature` fields default to 120 and 0 respectively. The server clamps the number of new tokens to the range 1–512. At zero temperature, generation selects the most likely token.
 
-Результат приходит в строковом поле `response`. Например, для пустого или состоящего из пробелов сообщения сервер вернёт
+The reply is a string in the `response` field. An empty or whitespace-only message returns the following JSON.
 
 ```json
 {"response": ""}
 ```
 
-## Тесты
+## Tests
 
 ```sh
 python -m unittest discover -s tests -v
 ```
 
-[Тесты модели](tests/test_model.py) сравнивают генерацию с KV-кэшем и полный проход, проверяют границы контекста и загрузку весов. [Тесты датасета](tests/test_dataset.py) проверяют разделение данных и сдвиг целей на один токен. Предварительно обучать модель не требуется.
+The [model tests](tests/test_model.py) compare cached generation with a full forward pass and check context limits and checkpoint loading. The [dataset tests](tests/test_dataset.py) check the training and validation split and the one-token shift between inputs and targets. The tests run without a trained model.
 
-## Лицензия
+## License
 
 MIT
